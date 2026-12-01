@@ -1,0 +1,153 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "kg-question-generation-result-v1",
+  "title": "从图谱生成可答问题集 result.json 结构",
+  "type": "object",
+  "required": ["case_id", "status", "output_contract", "answerable_questions", "unanswerable_questions", "graph_summary", "change_log"],
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "description": "来自输入 case.json 的 case_id，原样回填"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["success", "partial", "failed"],
+      "description": "处理状态"
+    },
+    "output_contract": {
+      "type": "object",
+      "description": "声明本任务要求的输出字段及含义"
+    },
+    "answerable_questions": {
+      "type": "array",
+      "description": "可被图谱回答的问题，恰 6 项",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "required": ["id", "question", "answer", "path", "path_type"],
+        "properties": {
+          "id": {"type": "string", "description": "问题编号，如 Q01"},
+          "question": {"type": "string", "description": "问题文本"},
+          "answer": {"type": "string", "description": "由图谱推出的答案"},
+          "path": {
+            "type": "object",
+            "required": ["nodes", "edges"],
+            "properties": {
+              "nodes": {"type": "array", "items": {"type": "string"}, "description": "节点 id 序列，按实际方向排列"},
+              "edges": {"type": "array", "items": {"type": "string"}, "description": "边 id 序列，按实际方向排列"}
+            }
+          },
+          "path_type": {
+            "type": "string",
+            "enum": ["直接边", "一跳", "多跳", "反向"],
+            "description": "路径类型"
+          },
+          "evidence": {"type": "string", "description": "支撑答案的节点与边内容"}
+        }
+      }
+    },
+    "unanswerable_questions": {
+      "type": "array",
+      "description": "图谱无法回答的问题，恰 2 项",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "required": ["id", "question", "reason", "missing_element"],
+        "properties": {
+          "id": {"type": "string", "description": "问题编号"},
+          "question": {"type": "string", "description": "问题文本"},
+          "reason": {"type": "string", "description": "为何图谱无法回答，指出具体缺口"},
+          "missing_element": {"type": "string", "description": "缺失的节点、边、通路或外部信息"}
+        }
+      }
+    },
+    "graph_summary": {
+      "type": "object",
+      "required": ["node_count", "edge_count"],
+      "properties": {
+        "node_count": {"type": "integer", "description": "节点数，本题为 8"},
+        "edge_count": {"type": "integer", "description": "边数，本题为 10"}
+      }
+    },
+    "change_log": {
+      "type": "array",
+      "items": {"type": "object"},
+      "description": "关键取舍记录"
+    }
+  },
+  "examples": [
+    {
+      "case_id": "demo-18",
+      "status": "success",
+      "output_contract": {"answerable_questions": "6 个可答问题", "unanswerable_questions": "2 个不可答问题"},
+      "answerable_questions": [
+        {
+          "id": "Q01",
+          "question": "甲与乙之间是什么关系？",
+          "answer": "甲使用乙",
+          "path": {"nodes": ["A", "B"], "edges": ["e1"]},
+          "path_type": "直接边",
+          "evidence": "边 e1：甲 -> 乙，关系为 使用"
+        },
+        {
+          "id": "Q02",
+          "question": "乙属于哪一类别？",
+          "answer": "乙属于丙类",
+          "path": {"nodes": ["B", "C"], "edges": ["e2"]},
+          "path_type": "直接边",
+          "evidence": "边 e2：乙 -> 丙，关系为 属于"
+        },
+        {
+          "id": "Q03",
+          "question": "与甲直接相连的实体有哪些？",
+          "answer": "乙与丁",
+          "path": {"nodes": ["A", "B", "D"], "edges": ["e1", "e3"]},
+          "path_type": "一跳",
+          "evidence": "边 e1 与 e3 均以甲为一端"
+        },
+        {
+          "id": "Q04",
+          "question": "甲通过乙能到达的实体是什么？",
+          "answer": "丙",
+          "path": {"nodes": ["A", "B", "C"], "edges": ["e1", "e2"]},
+          "path_type": "多跳",
+          "evidence": "甲经边 e1 到乙，再经边 e2 到丙"
+        },
+        {
+          "id": "Q05",
+          "question": "谁使用了戊？",
+          "answer": "甲",
+          "path": {"nodes": ["A", "E"], "edges": ["e4"]},
+          "path_type": "反向",
+          "evidence": "边 e4：甲 -> 戊，关系为 使用"
+        },
+        {
+          "id": "Q06",
+          "question": "甲验证了什么结论？",
+          "answer": "结论己",
+          "path": {"nodes": ["A", "F"], "edges": ["e5"]},
+          "path_type": "直接边",
+          "evidence": "边 e5：甲 -> 己，关系为 验证"
+        }
+      ],
+      "unanswerable_questions": [
+        {
+          "id": "U01",
+          "question": "丙的制备温度是多少？",
+          "reason": "图谱没有记录任何温度属性，需要图谱外的数值信息",
+          "missing_element": "丙节点的温度属性"
+        },
+        {
+          "id": "U02",
+          "question": "庚与辛之间是什么关系？",
+          "reason": "图谱中庚与辛之间没有边，且没有可达路径，无法回答二者的关系",
+          "missing_element": "连接庚与辛的边或通路"
+        }
+      ],
+      "graph_summary": {"node_count": 8, "edge_count": 10},
+      "change_log": []
+    }
+  ]
+}
